@@ -4,20 +4,17 @@ export const URLS = {
   postAd: 'https://mycity.sulekha.com/postanad_roommates',
 };
 
-export const ROOMMATE_NEED_BLOCKS = {
-  'property-offered': '#Block11',
-  'room-offered': '#Block12',
-  'commercial-offered': '#Block13',
-  'property-wanted': '#Block14',
-  'room-wanted': '#Block15',
-  'short-stay-wanted': '#Block16',
-  'short-stay-offered': '#Block17',
+export const ROOMMATE_STEP1_DEFAULTS = {
+  needText: 'I have a room to rent',
+  roomTypeText: 'Shared Room',
+  postedByText: 'I am an existing tenant',
 };
 
 export const SELECTORS = {
   profileLoginButton: '#ussignin',
-  loggedInIndicator: ['#userlogdetail', '#sulscrname'],
+  loggedInIndicator: ['#logpulse:not(.hide)', '#userlogdetail', '#sulscrname'],
   loginIndicators: [
+    '#frMyAccount',
     'input[type="password"]',
     'input[name*="mobile" i]',
     'input[placeholder*="mobile" i]',

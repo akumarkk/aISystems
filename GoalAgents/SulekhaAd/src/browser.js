@@ -50,9 +50,14 @@ export async function fillField(page, label, selectors, value) {
 
   if (tag === 'select') {
     try {
-      await locator.selectOption({ label: String(value) });
+      await locator.selectOption({ label: String(value) }, { timeout: 2000 });
     } catch {
-      await locator.selectOption(String(value));
+      try {
+        await locator.selectOption(String(value), { timeout: 2000 });
+      } catch {
+        console.log(`[skip] Option "${value}" not found in "${label}" (${selector})`);
+        return false;
+      }
     }
   } else {
     await locator.fill(String(value));

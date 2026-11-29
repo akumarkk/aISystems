@@ -6,17 +6,17 @@ import {
   launchPersistentBrowser,
   promptUser,
 } from './browser.js';
-import { ROOMMATE_NEED_BLOCKS, SELECTORS, URLS } from './sulekhaselectors.js';
+import { ROOMMATE_STEP1_DEFAULTS, SELECTORS, URLS } from './sulekhaselectors.js';
 
 async function openUsLogin(page, promptMessage) {
   console.log(`Opening Sulekha US login: ${URLS.login}`);
   await page.goto(URLS.login, { waitUntil: 'domcontentloaded' });
 
-  const signInBtn = page.locator(SELECTORS.profileLoginButton).first();
+  const profileLink = page.getByRole('link', { name: 'Profile', exact: true });
   try {
-    if (await signInBtn.isVisible({ timeout: 3000 })) {
-      await signInBtn.click();
-      console.log('[ok] Opened US Sign-In modal (#ussignin)');
+    if (await profileLink.isVisible({ timeout: 3000 })) {
+      await profileLink.click();
+      console.log('[ok] Opened US Sign-In modal (Profile)');
     }
   } catch {
     // Modal may already be open or user is already signed in
@@ -28,86 +28,83 @@ async function openUsLogin(page, promptMessage) {
 async function runLogin(page) {
   await openUsLogin(
     page,
-    '\nComplete login in the US Sign-In modal (e.g., "Login with Email? Sign in"), then press Enter here to save session...'
+    '\nComplete Email/OTP login in the Sign-In modal, then press Enter here to save session...'
   );
   console.log('Session saved to .pw-profile/');
 }
 
 async function runInspect(page) {
-  console.log(`Opening Post Ad page: ${URLS.postAd}`);
-  await page.goto(URLS.postAd, { waitUntil: 'domcontentloaded' });
+  console.log(`Opening Post Ad page: ${URLS.home}`);
+  await page.goto(URLS.home, { waitUntil: 'domcontentloaded' });
   await promptUser(
-    '\nIf Sulekha asks you to log in or pick a category first, do that in the browser, then press Enter to inspect fields...'
+    '\nNavigate to the form you want to inspect in the browser, then press Enter...'
   );
   await inspectFormFields(page);
 }
 
-async function handleStep1IfPresent(page, ad) {
-  const needKey = ad.needType || 'room-offered';
-  const blockSelector = ROOMMATE_NEED_BLOCKS[needKey] || ROOMMATE_NEED_BLOCKS['room-offered'];
-  const block = page.locator(blockSelector).first();
+async function navigateFromHomeToRoommates(page) {
+  await page.goto(URLS.home, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1000);
 
-  let onStep1 = false;
-  try {
-    onStep1 = await block.isVisible({ timeout: 2500 });
-  } catch {
-    onStep1 = false;
+  // On us.sulekha.com, #logpulse loses the "hide" class once logged in
+  const userLoggedIn = await findFirstVisible(page, SELECTORS.loggedInIndicator);
+  if (!userLoggedIn) {
+    const profileLink = page.getByRole('link', { name: 'Profile', exact: true });
+    if (await profileLink.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await profileLink.click();
+      await promptUser(
+        '\nSign in via the Profile modal (Email + OTP) in the browser, then press Enter to continue...'
+      );
+    }
+  } else {
+    console.log('[ok] Already logged in on us.sulekha.com');
   }
 
-  if (!onStep1) return;
+  const postNeedLink = page.locator('a[href="https://us.sulekha.com/postad"]').first();
+  await postNeedLink.waitFor({ state: 'visible', timeout: 10000 });
+  await postNeedLink.click();
+  console.log('[ok] Clicked "Post your Need"');
 
-  await block.click();
-  console.log(`[ok] Selected Roommates option: ${needKey} (${blockSelector})`);
-
-  // Step 1 dynamically loads #Block2/#Block3 sub-options before showing #submitPageStep2
-  const continueBtn = page.locator(SELECTORS.step1Continue[0]).first();
-  try {
-    await continueBtn.waitFor({ state: 'visible', timeout: 3000 });
-    await continueBtn.click();
-    console.log('[ok] Clicked Step 1 Continue, waiting for Step 2 form...');
-  } catch {
-    await promptUser(
-      '\nSelect your room/property sub-options (Block 2/3) and click Continue in the browser, then press Enter here...'
-    );
-  }
-
-  await page.locator(SELECTORS.title[0]).waitFor({ state: 'visible', timeout: 20000 });
+  const roommatesLink = page.getByRole('link', { name: 'Post your Room/House listing' });
+  await roommatesLink.waitFor({ state: 'visible', timeout: 10000 });
+  await roommatesLink.click();
+  console.log('[ok] Clicked "Post your Room/House listing"');
 }
 
-async function navigateToPostAd(page) {
-  try {
-    await page.goto(URLS.postAd, { waitUntil: 'domcontentloaded' });
-  } catch (err) {
-    if (!String(err.message).includes('ERR_TOO_MANY_REDIRECTS')) {
-      throw err;
-    }
-    console.log('[warn] Redirect loop detected on postAd; clearing cookies and opening US login...');
-    await page.context().clearCookies();
-    await openUsLogin(
-      page,
-      '\nSign in via the US Sign-In modal in the browser, then press Enter to continue to Post Ad...'
-    );
-    await page.goto(URLS.postAd, { waitUntil: 'domcontentloaded' });
-  }
+async function handleStep1(page, ad) {
+  const needText = ad.needText || ROOMMATE_STEP1_DEFAULTS.needText;
+  const roomTypeText = ad.roomTypeText || ROOMMATE_STEP1_DEFAULTS.roomTypeText;
+  const postedByText = ad.postedByText || ROOMMATE_STEP1_DEFAULTS.postedByText;
+
+  const needLink = page.getByRole('link', { name: needText });
+  await needLink.waitFor({ state: 'visible', timeout: 15000 });
+  await needLink.click();
+  console.log(`[ok] Selected Block 1: "${needText}"`);
+
+  const roomTypeLink = page.getByRole('link', { name: roomTypeText });
+  await roomTypeLink.waitFor({ state: 'visible', timeout: 10000 });
+  await roomTypeLink.click();
+  console.log(`[ok] Selected Block 2: "${roomTypeText}"`);
+
+  const postedByLink = page.getByRole('link', { name: postedByText });
+  await postedByLink.waitFor({ state: 'visible', timeout: 10000 });
+  await postedByLink.click();
+  console.log(`[ok] Selected Block 3: "${postedByText}"`);
+
+  const continueLink = page.getByRole('link', { name: 'Continue' });
+  await continueLink.waitFor({ state: 'visible', timeout: 10000 });
+  await continueLink.click();
+  console.log('[ok] Clicked Step 1 Continue, waiting for Step 2 form...');
+
+  await page.locator(SELECTORS.title[0]).waitFor({ state: 'visible', timeout: 20000 });
 }
 
 async function runPostAd(page) {
   const ad = loadAdData();
   console.log(`Loaded ad.json: "${ad.title}" (${ad.category} / ${ad.city})`);
 
-  // Visit us.sulekha.com first so base domain cookies are active
-  await page.goto(URLS.home, { waitUntil: 'domcontentloaded' });
-  await navigateToPostAd(page);
-
-  const loginPrompt = await findFirstVisible(page, SELECTORS.loginIndicators);
-  if (loginPrompt) {
-    await promptUser(
-      '\nLogin required. Sign in manually in the browser, then press Enter to continue...'
-    );
-    await navigateToPostAd(page);
-  }
-
-  await handleStep1IfPresent(page, ad);
+  await navigateFromHomeToRoommates(page);
+  await handleStep1(page, ad);
 
   await fillField(page, 'city', SELECTORS.city, ad.city);
   await fillField(page, 'zipcode', SELECTORS.zipcode, ad.zipcode);
@@ -149,6 +146,9 @@ async function main() {
       await runLogin(page);
     } else if (args.has('--inspect')) {
       await runInspect(page);
+    } else if (args.has('--record')) {
+      await page.goto(URLS.home, { waitUntil: 'domcontentloaded' });
+      await page.pause();
     } else {
       await runPostAd(page);
     }
