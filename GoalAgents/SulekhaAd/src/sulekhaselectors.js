@@ -1,10 +1,21 @@
 export const URLS = {
-  home: 'https://www.sulekha.com/',
-  login: 'https://www.sulekha.com/signin',
-  postAd: 'https://www.sulekha.com/post-ad',
+  home: 'https://us.sulekha.com/',
+  login: 'https://myaccount.sulekha.com/signin?nexturl=https://mycity.sulekha.com/postanad_roommates',
+  postAd: 'https://mycity.sulekha.com/postanad_roommates',
+};
+
+export const ROOMMATE_NEED_BLOCKS = {
+  'property-offered': '#Block11',
+  'room-offered': '#Block12',
+  'commercial-offered': '#Block13',
+  'property-wanted': '#Block14',
+  'room-wanted': '#Block15',
+  'short-stay-wanted': '#Block16',
+  'short-stay-offered': '#Block17',
 };
 
 export const SELECTORS = {
+  loggedInIndicator: ['#userlogdetail', '#sulscrname'],
   loginIndicators: [
     'input[type="password"]',
     'input[name*="mobile" i]',
@@ -13,65 +24,20 @@ export const SELECTORS = {
     'button:has-text("Sign In")',
     'button:has-text("Login")',
   ],
-  category: [
-    'select[name*="category" i]',
-    'input[name*="category" i]',
-    'input[placeholder*="category" i]',
-    '[aria-label*="category" i]',
-  ],
-  subCategory: [
-    'select[name*="sub" i]',
-    'input[name*="sub" i]',
-    'input[placeholder*="sub" i]',
-  ],
-  city: [
-    'select[name*="city" i]',
-    'input[name*="city" i]',
-    'input[placeholder*="city" i]',
-    '[aria-label*="city" i]',
-  ],
-  locality: [
-    'input[name*="locality" i]',
-    'input[name*="location" i]',
-    'input[placeholder*="locality" i]',
-    'input[placeholder*="area" i]',
-  ],
-  title: [
-    'input[name*="title" i]',
-    'input[id*="title" i]',
-    'input[placeholder*="title" i]',
-  ],
-  description: [
-    'textarea[name*="desc" i]',
-    'textarea[id*="desc" i]',
-    'textarea[placeholder*="description" i]',
-    'textarea',
-  ],
-  price: [
-    'input[name*="price" i]',
-    'input[name*="amount" i]',
-    'input[placeholder*="price" i]',
-  ],
-  contactName: [
-    'input[name*="name" i]',
-    'input[placeholder*="your name" i]',
-    'input[placeholder*="contact name" i]',
-  ],
-  contactPhone: [
-    'input[type="tel"]',
-    'input[name*="phone" i]',
-    'input[name*="mobile" i]',
-  ],
-  contactEmail: [
-    'input[type="email"]',
-    'input[name*="email" i]',
-  ],
-  images: ['input[type="file"]'],
-  submitButton: [
-    'button[type="submit"]',
-    'input[type="submit"]',
-    'button:has-text("Post Ad")',
-    'button:has-text("Post Free Ad")',
-    'button:has-text("Submit")',
-  ],
+
+  // Step 1 (postanad_roommates)
+  step1Continue: ['#submitPageStep2'],
+
+  // Step 2 (postanad_roommates_ad-details)
+  city: ['#ContactAddressCity', 'input[name="ContactAddress"]'],
+  zipcode: ['#one-ContactAddressZipCode', 'input[name="Zipcode"]'],
+  accommodates: ['#accomodates', 'select[name="accomodates"]'],
+  price: ['#expectedrent', 'input[name="expectedrent"]'],
+  priceMode: ['#pricemode', 'select[name="pricemode"]'],
+  furnishing: ['#furnishingtype', 'select[name="furnishingtype"]'],
+  title: ['#profileTitle', 'input[name="profileTitle"]'],
+  description: ['#expDesc', 'textarea[name="description"]'],
+  contactName: ['#PostingName', 'input[name="contactName"]'],
+  contactEmail: ['#PostingEmail', 'input[name="contactEmail"]'],
+  submitButton: ['#roommatessubmit2step', 'a:has-text("Continue")'],
 };

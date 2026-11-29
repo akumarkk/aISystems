@@ -1,0 +1,15 @@
+{
+  "category": "Roommates / Rentals",
+  "subCategory": "",
+  "title": "Your Ad Title",
+  "description": "Your ad description",
+  "city": "Your City",
+  "locality": "Your Area",
+  "price": "1200",
+  "contact": {
+    "name": "Your Name",
+    "phone": "9876543210",
+    "email": "you@example.com"
+  },
+  "images": []
+}

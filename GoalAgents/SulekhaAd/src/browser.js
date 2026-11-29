@@ -63,23 +63,40 @@ export async function fillField(page, label, selectors, value) {
 }
 
 export async function inspectFormFields(page) {
-  const fields = await page.evaluate(() => {
-    const els = Array.from(
-      document.querySelectorAll('input, select, textarea, button')
-    );
-    return els
-      .filter((el) => el.offsetParent !== null || el.type === 'file')
-      .map((el) => ({
-        tag: el.tagName.toLowerCase(),
-        type: el.getAttribute('type') || '',
-        name: el.getAttribute('name') || '',
-        id: el.getAttribute('id') || '',
-        placeholder: el.getAttribute('placeholder') || '',
-        ariaLabel: el.getAttribute('aria-label') || '',
-        text: (el.textContent || '').trim().slice(0, 60),
-      }));
-  });
+  const pages = page.context().pages();
 
-  console.log('\n--- Visible Form Elements on Current Page ---');
-  console.table(fields);
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i];
+    console.log(`\n=== Tab ${i + 1}: ${p.url()} ===`);
+
+    for (const frame of p.frames()) {
+      try {
+        const fields = await frame.evaluate(() => {
+          const els = Array.from(
+            document.querySelectorAll('input, select, textarea, button')
+          );
+          return els
+            .filter((el) => {
+              const style = window.getComputedStyle(el);
+              return style.display !== 'none' && style.visibility !== 'hidden';
+            })
+            .map((el) => ({
+              tag: el.tagName.toLowerCase(),
+              type: el.getAttribute('type') || '',
+              name: el.getAttribute('name') || '',
+              id: el.getAttribute('id') || '',
+              placeholder: el.getAttribute('placeholder') || '',
+              text: (el.textContent || '').trim().slice(0, 40),
+            }));
+        });
+
+        if (fields.length > 0) {
+          console.log(`-- Frame: ${frame.url()}`);
+          console.table(fields);
+        }
+      } catch {
+        // Cross-origin frame that hasn't finished loading
+      }
+    }
+  }
 }

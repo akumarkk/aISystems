@@ -6,7 +6,7 @@ import {
   launchPersistentBrowser,
   promptUser,
 } from './browser.js';
-import { SELECTORS, URLS } from './selectors.js';
+import { ROOMMATE_NEED_BLOCKS, SELECTORS, URLS } from './sulekhaselectors.js';
 
 async function runLogin(page) {
   console.log(`Opening login page: ${URLS.login}`);
@@ -26,6 +26,28 @@ async function runInspect(page) {
   await inspectFormFields(page);
 }
 
+async function handleStep1IfPresent(page, ad) {
+  const needKey = ad.needType || 'room-offered';
+  const blockSelector = ROOMMATE_NEED_BLOCKS[needKey] || ROOMMATE_NEED_BLOCKS['room-offered'];
+  const block = page.locator(blockSelector).first();
+
+  try {
+    if (await block.isVisible({ timeout: 2000 })) {
+      await block.click();
+      console.log(`[ok] Selected Roommates option: ${needKey} (${blockSelector})`);
+
+      const nextBtn = await findFirstVisible(page, SELECTORS.step1Continue);
+      if (nextBtn) {
+        await nextBtn.locator.click();
+        console.log('[ok] Clicked Step 1 Continue, waiting for Step 2 form...');
+        await page.locator(SELECTORS.title[0]).waitFor({ state: 'visible', timeout: 15000 });
+      }
+    }
+  } catch {
+    // Already on Step 2 or Step 1 not shown
+  }
+}
+
 async function runPostAd(page) {
   const ad = loadAdData();
   console.log(`Loaded ad.json: "${ad.title}" (${ad.category} / ${ad.city})`);
@@ -40,29 +62,20 @@ async function runPostAd(page) {
     await page.goto(URLS.postAd, { waitUntil: 'domcontentloaded' });
   }
 
-  await fillField(page, 'category', SELECTORS.category, ad.category);
-  await fillField(page, 'subCategory', SELECTORS.subCategory, ad.subCategory);
+  await handleStep1IfPresent(page, ad);
+
   await fillField(page, 'city', SELECTORS.city, ad.city);
-  await fillField(page, 'locality', SELECTORS.locality, ad.locality);
+  await fillField(page, 'zipcode', SELECTORS.zipcode, ad.zipcode);
+  await fillField(page, 'accommodates', SELECTORS.accommodates, ad.accommodates);
+  await fillField(page, 'price', SELECTORS.price, ad.price);
+  await fillField(page, 'priceMode', SELECTORS.priceMode, ad.priceMode);
+  await fillField(page, 'furnishing', SELECTORS.furnishing, ad.furnishing);
   await fillField(page, 'title', SELECTORS.title, ad.title);
   await fillField(page, 'description', SELECTORS.description, ad.description);
-  await fillField(page, 'price', SELECTORS.price, ad.price);
   await fillField(page, 'contactName', SELECTORS.contactName, ad.contact?.name);
-  await fillField(page, 'contactPhone', SELECTORS.contactPhone, ad.contact?.phone);
-  await fillField(page, 'contactEmail', SELECTORS.contactEmail, ad.contact?.email);
-
-  if (ad.images.length > 0) {
-    const fileInput = page.locator(SELECTORS.images[0]).first();
-    if ((await fileInput.count()) > 0) {
-      await fileInput.setInputFiles(ad.images);
-      console.log(`[ok] Uploaded ${ad.images.length} image(s)`);
-    } else {
-      console.log('[skip] Could not find image upload input');
-    }
-  }
 
   const answer = await promptUser(
-    '\nReview the filled form in the browser. Type "yes" to submit, or anything else to cancel: '
+    '\nReview the filled form in the browser (pick Google city suggestion / move-in date / verify phone if needed).\nType "yes" to click Continue & submit, or anything else to cancel: '
   );
 
   if (answer.toLowerCase() !== 'yes') {
