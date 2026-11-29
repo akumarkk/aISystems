@@ -25,12 +25,22 @@ async function openUsLogin(page, promptMessage) {
   await promptUser(promptMessage);
 }
 
+async function hasSavedSession(page) {
+  const cookies = await page.context().cookies('https://us.sulekha.com');
+  const hasAuthCookie = cookies.some((c) =>
+    /user|auth|token|sul|login|session/i.test(c.name) && c.value
+  );
+  if (hasAuthCookie) return true;
+  return Boolean(await findFirstVisible(page, SELECTORS.loggedInIndicator));
+}
+
 async function runLogin(page) {
   await openUsLogin(
     page,
-    '\nComplete Email/OTP login in the Sign-In modal, then press Enter here to save session...'
+    '\nComplete login (Password or OTP) in the Sign-In modal, then press Enter here to save session...'
   );
-  console.log('Session saved to .pw-profile/');
+  await page.context().storageState({ path: 'auth.json' });
+  console.log('Session saved to .pw-profile/ and auth.json');
 }
 
 async function runInspect(page) {
@@ -46,18 +56,19 @@ async function navigateFromHomeToRoommates(page) {
   await page.goto(URLS.home, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1000);
 
-  // On us.sulekha.com, #logpulse loses the "hide" class once logged in
-  const userLoggedIn = await findFirstVisible(page, SELECTORS.loggedInIndicator);
-  if (!userLoggedIn) {
+  // Reuse existing .pw-profile/ cookies/session; only prompt for login if none found
+  const loggedIn = await hasSavedSession(page);
+  if (!loggedIn) {
     const profileLink = page.getByRole('link', { name: 'Profile', exact: true });
     if (await profileLink.isVisible({ timeout: 2000 }).catch(() => false)) {
       await profileLink.click();
       await promptUser(
-        '\nSign in via the Profile modal (Email + OTP) in the browser, then press Enter to continue...'
+        '\nSign in via the Profile modal in the browser, then press Enter to continue...'
       );
+      await page.context().storageState({ path: 'auth.json' });
     }
   } else {
-    console.log('[ok] Already logged in on us.sulekha.com');
+    console.log('[ok] Reusing saved Sulekha session from .pw-profile/');
   }
 
   const postNeedLink = page.locator('a[href="https://us.sulekha.com/postad"]').first();
@@ -133,8 +144,10 @@ async function runPostAd(page) {
   }
 
   await submitMatch.locator.click();
-  console.log('Clicked submit! Waiting 5 seconds for confirmation...');
-  await page.waitForTimeout(5000);
+  console.log('Clicked Continue/Submit!');
+  await promptUser(
+    '\nCheck the browser for confirmation, any validation errors, or a final Step 3 (e.g. Free Ad / Publish), then press Enter to close...'
+  );
 }
 
 async function main() {
