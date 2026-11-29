@@ -11,5 +11,10 @@
     "phone": "9876543210",
     "email": "you@example.com"
   },
-  "images": []
+  "images": [],
+    "needType": "room-offered",
+  "zipcode": "92630",
+  "accommodates": "1",
+  "priceMode": "Per Month",
+  "furnishing": "Furnished"
 }

@@ -1,6 +1,6 @@
 export const URLS = {
   home: 'https://us.sulekha.com/',
-  login: 'https://myaccount.sulekha.com/signin?nexturl=https://mycity.sulekha.com/postanad_roommates',
+  login: 'https://us.sulekha.com/',
   postAd: 'https://mycity.sulekha.com/postanad_roommates',
 };
 
@@ -15,6 +15,7 @@ export const ROOMMATE_NEED_BLOCKS = {
 };
 
 export const SELECTORS = {
+  profileLoginButton: '#ussignin',
   loggedInIndicator: ['#userlogdetail', '#sulscrname'],
   loginIndicators: [
     'input[type="password"]',
