@@ -1,0 +1,20 @@
+{
+  "name": "sulekhaad",
+  "version": "1.0.0",
+  "description": "",
+  "main": "src/index.js",
+  "scripts": {
+        "start": "node src/index.js",
+    "login": "node src/index.js --login",
+    "inspect": "node src/index.js --inspect",
+    "post": "node src/index.js --post",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "playwright": "^1.65.1"
+  }
+}
