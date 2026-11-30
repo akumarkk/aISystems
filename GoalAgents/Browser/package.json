@@ -1,0 +1,14 @@
+{
+  "name": "browser-cdp-drivers",
+  "version": "1.0.0",
+  "description": "Multi-browser automation app talking directly to Chrome, Edge, and Firefox via CDP",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "start:chrome": "node src/index.js --browser chrome",
+    "start:edge": "node src/index.js --browser edge",
+    "start:firefox": "node src/index.js --browser firefox",
+    "start:cdp": "node src/index.js --browser cdp --port 9222"
+  }
+}
