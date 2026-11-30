@@ -33,15 +33,14 @@ async def run_login() -> None:
             context = await p.chromium.launch_persistent_context(**launch_kwargs)
         try:
             page = context.pages[0] if context.pages else await context.new_page()
-            await page.goto("https://us.sulekha.com/", wait_until="domcontentloaded")
-            try:
-                profile_link = page.get_by_role("link", name="Profile", exact=True)
-                if await profile_link.is_visible(timeout=3000):
-                    await profile_link.click()
-                    print("Opened US Sign-In modal (Profile).")
-            except Exception:
-                pass
-            print("Complete login (Password or OTP) in the Sign-In modal.")
+            await page.goto(
+                "https://mycity.sulekha.com/postanad_roommates",
+                wait_until="domcontentloaded",
+            )
+            print(
+                "Opened Sulekha Roommates posting page (redirects to sign-in if not logged in)."
+            )
+            print("Complete login in the browser until you see the Roommates Step 1 page.")
             await asyncio.to_thread(
                 input,
                 "Press Enter here after login completes to save session to .pw-profile/...",
@@ -100,21 +99,20 @@ def build_llm(provider: str, cli_model: str | None):
     )
 
 
-async def run_post(browser: Browser, ad: dict, llm) -> None:
+async def run_post(browser: Browser, ad: dict, llm, max_steps: int = 80) -> None:
     contact = ad.get("contact", {})
 
     task = f"""
-You are posting a Roommates ad on Sulekha US (https://us.sulekha.com/).
+You are posting a Roommates ad on Sulekha US.
 Follow these exact steps:
-1. Go to https://us.sulekha.com/.
-   If not logged in, stop and ask the user to log in manually.
-2. Click "Post your Need", then click "Post your Room/House listing".
-3. On Step 1, select:
+1. Go directly to https://mycity.sulekha.com/postanad_roommates.
+   If you are redirected to a sign-in/login screen or asked to log in, stop immediately and return the exact text: LOGIN_REQUIRED
+2. On Step 1, select:
    - "{ad.get('needText', 'I have a room to rent')}"
    - "{ad.get('roomTypeText', 'Shared Room')}"
    - "{ad.get('postedByText', 'I am an existing tenant')}"
    Then click "Continue".
-4. On Step 2, fill the form using this exact data:
+3. On Step 2, fill the form using this exact data:
    - City / Street Address: {ad.get('city', '')} (pick the matching autocomplete suggestion)
    - Zipcode: {ad.get('zipcode', '')}
    - Accommodates: {ad.get('accommodates', '1')}
@@ -125,22 +123,32 @@ Follow these exact steps:
    - Description: {ad.get('description', '')}
    - Contact Name: {contact.get('name', '')}
    - Contact Email: {contact.get('email', '')}
-5. IMPORTANT: Do NOT click the final "Continue" / Submit button on Step 2.
-   Stop once all fields are filled so the user can review and submit manually.
+4. IMPORTANT: Do NOT click the final "Continue" / Submit button on Step 2.
+   Stop once all fields are filled so the user can review and submit manually, and return FORM_FILLED.
 """.strip()
 
-    agent = Agent(
-        task=task,
-        llm=llm,
-        browser=browser,
-        judge=False,
-    )
-    result = await agent.run(max_steps=40)
-    print(f"\nAgent finished (status={result.status}, steps={result.steps}).")
-    if result.error:
-        print(f"Error: {result.error}")
-    if final := result.final_result():
-        print(final)
+    for attempt in range(2):
+        agent = Agent(
+            task=task,
+            llm=llm,
+            browser=browser,
+            judge=False,
+        )
+        result = await agent.run(max_steps=max_steps)
+        final_text = result.final_result() or ""
+        print(f"\nAgent finished (status={result.status}, steps={result.steps}).")
+        if result.error:
+            print(f"Error: {result.error}")
+        if final_text:
+            print(final_text)
+
+        if attempt == 0 and "LOGIN_REQUIRED" in final_text:
+            await asyncio.to_thread(
+                input,
+                "\nSign in manually in the open browser window, then press Enter here to continue...",
+            )
+            continue
+        break
 
     if result.steps > 0:
         await asyncio.to_thread(
@@ -173,6 +181,12 @@ async def main() -> None:
         default=None,
         help="Model name (defaults: mistral-large-latest, claude-sonnet-4-5, gpt-4o, gemini-2.5-flash)",
     )
+    parser.add_argument(
+        "--max-steps",
+        type=int,
+        default=80,
+        help="Maximum agent steps (default: 80)",
+    )
     args = parser.parse_args()
 
     PROFILE_DIR.mkdir(parents=True, exist_ok=True)
@@ -190,7 +204,7 @@ async def main() -> None:
     )
 
     try:
-        await run_post(browser, ad, llm)
+        await run_post(browser, ad, llm, max_steps=args.max_steps)
     finally:
         await browser.stop()
 
