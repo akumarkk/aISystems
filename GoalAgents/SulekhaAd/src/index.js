@@ -27,9 +27,7 @@ async function openUsLogin(page, promptMessage) {
 
 async function hasSavedSession(page) {
   const cookies = await page.context().cookies('https://us.sulekha.com');
-  const hasAuthCookie = cookies.some((c) =>
-    /user|auth|token|sul|login|session/i.test(c.name) && c.value
-  );
+  const hasAuthCookie = cookies.some((c) => c.name === 'myacct_login' && Boolean(c.value));
   if (hasAuthCookie) return true;
   return Boolean(await findFirstVisible(page, SELECTORS.loggedInIndicator));
 }
