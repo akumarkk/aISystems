@@ -9,6 +9,7 @@
     "start:chrome": "node src/index.js --browser chrome",
     "start:edge": "node src/index.js --browser edge",
     "start:firefox": "node src/index.js --browser firefox",
-    "start:cdp": "node src/index.js --browser cdp --port 9222"
+    "start:cdp": "node src/index.js --browser cdp --port 9222",
+    "repl": "node src/repl.js"
   }
 }

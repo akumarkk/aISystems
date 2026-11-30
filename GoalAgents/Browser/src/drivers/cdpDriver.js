@@ -16,7 +16,12 @@ export class CdpDriver extends BaseDriver {
     await this.cdp.connect();
     await this.cdp.send('Page.enable');
     await this.cdp.send('Runtime.enable');
+    await this.cdp.send('Page.bringToFront').catch(() => {});
     return wsUrl;
+  }
+
+  async bringToFront() {
+    await this.cdp.send('Page.bringToFront');
   }
 
   async launch() {
