@@ -21,23 +21,54 @@ def load_ad(ad_path: Path = AD_PATH) -> dict:
     return json.loads(ad_path.read_text(encoding="utf-8"))
 
 
-async def run_login(browser: Browser) -> None:
-    env = await browser.start()
-    cdp_ws = env["BU_CDP_WS"]
+async def run_login() -> None:
     async with async_playwright() as p:
-        pw_browser = await p.chromium.connect_over_cdp(cdp_ws)
-        context = pw_browser.contexts[0]
-        page = context.pages[0] if context.pages else await context.new_page()
-        await page.goto("https://us.sulekha.com/")
-        print("Opened https://us.sulekha.com/. Click Profile and sign in manually.")
-        await asyncio.to_thread(
-            input,
-            "Press Enter here after login completes to save session to .pw-profile/...",
-        )
-        await pw_browser.close()
+        launch_kwargs = {
+            "user_data_dir": str(PROFILE_DIR),
+            "headless": False,
+        }
+        try:
+            context = await p.chromium.launch_persistent_context(**launch_kwargs, channel="chrome")
+        except Exception:
+            context = await p.chromium.launch_persistent_context(**launch_kwargs)
+        try:
+            page = context.pages[0] if context.pages else await context.new_page()
+            await page.goto("https://us.sulekha.com/", wait_until="domcontentloaded")
+            try:
+                profile_link = page.get_by_role("link", name="Profile", exact=True)
+                if await profile_link.is_visible(timeout=3000):
+                    await profile_link.click()
+                    print("Opened US Sign-In modal (Profile).")
+            except Exception:
+                pass
+            print("Complete login (Password or OTP) in the Sign-In modal.")
+            await asyncio.to_thread(
+                input,
+                "Press Enter here after login completes to save session to .pw-profile/...",
+            )
+        finally:
+            await context.close()
 
 
-def build_llm(provider: str, model: str | None):
+def resolve_model(provider: str, cli_model: str | None) -> str | None:
+    if cli_model:
+        return cli_model
+    provider_env = {
+        "anthropic": "ANTHROPIC_MODEL",
+        "mistral": "MISTRAL_MODEL",
+        "openai": "OPENAI_MODEL",
+        "google": "GOOGLE_MODEL",
+    }.get(provider)
+    if provider_env and os.getenv(provider_env):
+        return os.getenv(provider_env)
+    if os.getenv("LLM_PROVIDER") == provider and os.getenv("LLM_MODEL"):
+        return os.getenv("LLM_MODEL")
+    return None
+
+
+def build_llm(provider: str, cli_model: str | None):
+    model = resolve_model(provider, cli_model)
+
     if provider == "anthropic":
         if not os.getenv("ANTHROPIC_API_KEY"):
             raise RuntimeError("Missing ANTHROPIC_API_KEY in environment or .env")
@@ -139,12 +170,18 @@ async def main() -> None:
     )
     parser.add_argument(
         "--model",
-        default=os.getenv("LLM_MODEL") or os.getenv("ANTHROPIC_MODEL") or os.getenv("MISTRAL_MODEL") or os.getenv("OPENAI_MODEL"),
-        help="Model name (defaults: claude-sonnet-4-5, mistral-large-latest, gpt-4o, gemini-2.5-flash)",
+        default=None,
+        help="Model name (defaults: mistral-large-latest, claude-sonnet-4-5, gpt-4o, gemini-2.5-flash)",
     )
     args = parser.parse_args()
 
     PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    if args.login:
+        await run_login()
+        return
+
+    llm = build_llm(args.provider, args.model)
+    ad = load_ad(args.ad)
     browser = Browser(
         "chromium",
         headless=False,
@@ -153,12 +190,7 @@ async def main() -> None:
     )
 
     try:
-        if args.login:
-            await run_login(browser)
-        else:
-            llm = build_llm(args.provider, args.model)
-            ad = load_ad(args.ad)
-            await run_post(browser, ad, llm)
+        await run_post(browser, ad, llm)
     finally:
         await browser.stop()
 
