@@ -10,6 +10,8 @@ export const DEFAULTS = {
   browser: 'chrome',
   port: 9222,
   url: 'https://store.google.com/config/pixel_11_pro?hl=en-US',
+  cdpLogFile: process.env.CDP_LOG_FILE || 'cdp-wire.log',
+  cdpLogConsole: process.env.CDP_LOG === '1',
 };
 
 export const BROWSER_ENV_VARS = {

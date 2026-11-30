@@ -1,10 +1,29 @@
+import fs from 'node:fs';
+import { DEFAULTS } from '../config.js';
+
 export class CdpClient {
-  constructor(wsUrl) {
+  constructor(wsUrl, options = {}) {
     this.wsUrl = wsUrl;
     this.ws = null;
     this.nextId = 1;
     this.pending = new Map();
     this.listeners = new Map();
+    this.logFile = options.logFile ?? DEFAULTS.cdpLogFile;
+    this.logConsole = options.logConsole ?? DEFAULTS.cdpLogConsole;
+  }
+
+  _logWire(direction, rawJson) {
+    let preview = rawJson;
+    if (rawJson.length > 2000 && rawJson.includes('"data":"')) {
+      preview = rawJson.replace(/"data":"[^"]{200,}"/, '"data":"<base64 truncated>"');
+    }
+    const line = `${new Date().toISOString()} ${direction} ${preview}\n`;
+    if (this.logFile) {
+      fs.appendFile(this.logFile, line, () => {});
+    }
+    if (this.logConsole) {
+      process.stdout.write(line);
+    }
   }
 
   static async discoverPageTarget(port = 9222, timeoutMs = 15000) {
@@ -41,7 +60,9 @@ export class CdpClient {
       ws.addEventListener('error', (err) => reject(err.error || new Error('WebSocket connection error')), { once: true });
 
       ws.addEventListener('message', (event) => {
-        const msg = JSON.parse(typeof event.data === 'string' ? event.data : event.data.toString());
+        const raw = typeof event.data === 'string' ? event.data : event.data.toString();
+        this._logWire('<<< RECV', raw);
+        const msg = JSON.parse(raw);
         if (msg.id !== undefined) {
           const entry = this.pending.get(msg.id);
           if (!entry) return;
@@ -77,7 +98,9 @@ export class CdpClient {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      const payload = JSON.stringify({ id, method, params });
+      this._logWire('>>> SEND', payload);
+      this.ws.send(payload);
     });
   }
 
